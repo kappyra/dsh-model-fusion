@@ -2054,6 +2054,16 @@ export class FusionCoordinator {
       parameters: { offset: { type: 'integer' }, limit: { type: 'integer' } }, output: textOutput,
       execute: async (args) => JSON.stringify(this.onDemand.read(agent, this.#binding(agent, role), role, args.offset, args.limit)),
     })))
+    // The registry must reach the Worker too: its always-visible tools
+    // (fusion_submit_result and the read tools) are resolved through this
+    // inclusion, so returning before it leaves the Worker unable to report.
+    dispose.push(scope.tools.include({
+      get: name => {
+        const definition = definitions.find(tool => tool.name === name)
+        return definition !== undefined && isAllowed(name) ? definition : undefined
+      },
+      getAll: () => definitions.filter(tool => isAllowed(tool.name)),
+    }))
     if (role === 'worker') return dispose
     dispose.push(register(defineTool({ name: 'fusion_takeover', description: this.owner(agent) && enforcedWorkflow(this.owner(agent)!.binding)
       ? 'Acquire exclusive write ownership for a Lead correction only after the current implementation report and a recorded rework review. Preserve the frozen checks; submit the correction and review it again.'
@@ -2172,13 +2182,6 @@ export class FusionCoordinator {
           items: { type: 'object', additionalProperties: false, properties: { index: { type: 'integer', required: true }, met: { type: 'boolean', required: true },
             evidence: { type: 'string', required: true, description: 'Where the candidate satisfies it: file and line, or the test that proves it.' } } } } }, output: textOutput,
       execute: async (args, exec) => this.review(agent, args.decision, args.reason, exec, args.requirements ?? []) })))
-    dispose.push(scope.tools.include({
-      get: name => {
-        const definition = definitions.find(tool => tool.name === name)
-        return definition !== undefined && isAllowed(name) ? definition : undefined
-      },
-      getAll: () => definitions.filter(tool => isAllowed(tool.name)),
-    }))
     return dispose
   }
 
